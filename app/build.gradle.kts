@@ -13,8 +13,8 @@ android {
         applicationId = "com.wcorex.kiosk"
         minSdk = 22          // Pavo Android cihazları (Android 5.1+)
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
         // Kiosk adresi — test sunucusu için: ./gradlew assembleRelease -PkioskUrl=https://test.wcorex.com/kiosk
         val url = (project.findProperty("kioskUrl") as String?) ?: "https://wcorex.com/kiosk"
         buildConfigField("String", "KIOSK_URL", "\"$url\"")
@@ -26,7 +26,7 @@ android {
         // İmza: keystore.properties (depoya KONMAZ). Yoksa release, debug anahtarıyla imzalanır (yalnız deneme için).
         val f = rootProject.file("keystore.properties")
         if (f.exists()) {
-                   val p = Properties().apply { f.inputStream().use { load(it) } }
+            val p = Properties().apply { f.inputStream().use { load(it) } }
             create("release") {
                 storeFile = rootProject.file(p.getProperty("storeFile"))
                 storePassword = p.getProperty("storePassword")
