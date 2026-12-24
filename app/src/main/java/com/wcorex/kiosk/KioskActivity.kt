@@ -105,19 +105,27 @@ class KioskActivity : AppCompatActivity() {
         }, 1500)
     }
 
-    /** Pavo'nun ödeme (UniCloud) uygulamasını bulur: önce kayıtlı paket, sonra adında unicloud, sonra pavo geçen uygulama. */
+    /**
+     * Pavo'nun ödeme uygulamasını (PavoPay) bulur. Sıra: adında "pavopay" / "pavo pay", sonra "unicloud",
+     * en son "pavo" geçen — "demo" / "intent" / "test" geçenler (ör. Intent Demo) hiç seçilmez.
+     */
     private fun pavoPaketi(): String? {
         val pref = getSharedPreferences("kiosk", MODE_PRIVATE)
-        pref.getString("pavoPaket", null)?.let { p -> if (packageManager.getLaunchIntentForPackage(p) != null) return p }
+        pref.getString("pavoPayPaket", null)?.let { p -> if (packageManager.getLaunchIntentForPackage(p) != null) return p }
         val liste = try {
             packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
         } catch (_: Exception) { emptyList() }
-        fun ara(k: String) = liste.firstOrNull {
+        val adaylar = liste.mapNotNull {
             val pk = it.activityInfo.packageName
-            pk != packageName && (pk.contains(k, true) || it.loadLabel(packageManager).toString().contains(k, true))
-        }?.activityInfo?.packageName
-        val bulunan = ara("unicloud") ?: ara("pavo") ?: return null
-        pref.edit().putString("pavoPaket", bulunan).apply()
+            if (pk == packageName) return@mapNotNull null
+            val ad = it.loadLabel(packageManager).toString()
+            val metin = ("$pk $ad").lowercase().replace(" ", "")
+            if (listOf("demo", "intent", "test").any { y -> metin.contains(y) }) return@mapNotNull null
+            pk to metin
+        }
+        fun ara(k: String) = adaylar.firstOrNull { it.second.contains(k) }?.first
+        val bulunan = ara("pavopay") ?: ara("unicloud") ?: ara("pavo") ?: return null
+        pref.edit().putString("pavoPayPaket", bulunan).apply()
         return bulunan
     }
 
