@@ -88,6 +88,37 @@ class KioskActivity : AppCompatActivity() {
         })
 
         if (savedInstanceState != null) web.restoreState(savedInstanceState) else web.loadUrl(BuildConfig.KIOSK_URL)
+        ustteGosterIzniIste()
+    }
+
+    /**
+     * v1.1: ödeme bitince kioskun kendiliğinden öne gelebilmesi için Android "Diğer uygulamaların üzerinde göster"
+     * izni gerekir (Android 10+ arka plandan ekran açmayı yasaklar). İzin yoksa kurulumda bir kez ayar ekranı açılır.
+     */
+    private fun ustteGosterIzniIste() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(this)) return
+        ana.postDelayed({
+            try {
+                startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } catch (_: Exception) { }
+        }, 1500)
+    }
+
+    /** Pavo'nun ödeme (UniCloud) uygulamasını bulur: önce kayıtlı paket, sonra adında unicloud, sonra pavo geçen uygulama. */
+    private fun pavoPaketi(): String? {
+        val pref = getSharedPreferences("kiosk", MODE_PRIVATE)
+        pref.getString("pavoPaket", null)?.let { p -> if (packageManager.getLaunchIntentForPackage(p) != null) return p }
+        val liste = try {
+            packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+        } catch (_: Exception) { emptyList() }
+        fun ara(k: String) = liste.firstOrNull {
+            val pk = it.activityInfo.packageName
+            pk != packageName && (pk.contains(k, true) || it.loadLabel(packageManager).toString().contains(k, true))
+        }?.activityInfo?.packageName
+        val bulunan = ara("unicloud") ?: ara("pavo") ?: return null
+        pref.edit().putString("pavoPaket", bulunan).apply()
+        return bulunan
     }
 
     private fun izinli(u: Uri): Boolean =
@@ -156,5 +187,34 @@ class KioskActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun surum(): String = BuildConfig.VERSION_NAME
+
+        /** Satış başlatılınca Pavo ödeme uygulamasını öne getirir (UniCloud isteği ancak öndeyken hemen alır). */
+        @JavascriptInterface
+        fun odemeAc(): Boolean {
+            val p = pavoPaketi() ?: return false
+            ana.post {
+                try {
+                    packageManager.getLaunchIntentForPackage(p)?.let {
+                        startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+                    }
+                } catch (_: Exception) { }
+            }
+            return true
+        }
+
+        /** Ödeme sonucu gelince kiosku yeniden öne getirir. */
+        @JavascriptInterface
+        fun oneGel() {
+            ana.post {
+                try {
+                    startActivity(Intent(this@KioskActivity, KioskActivity::class.java)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+                } catch (_: Exception) { }
+                try {
+                    val am = getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager
+                    am.moveTaskToFront(taskId, 0)
+                } catch (_: Exception) { }
+            }
+        }
     }
 }
