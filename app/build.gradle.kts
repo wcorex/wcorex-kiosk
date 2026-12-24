@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -24,7 +26,7 @@ android {
         // İmza: keystore.properties (depoya KONMAZ). Yoksa release, debug anahtarıyla imzalanır (yalnız deneme için).
         val f = rootProject.file("keystore.properties")
         if (f.exists()) {
-            val p = java.util.Properties().apply { f.inputStream().use { load(it) } }
+                   val p = Properties().apply { f.inputStream().use { load(it) } }
             create("release") {
                 storeFile = rootProject.file(p.getProperty("storeFile"))
                 storePassword = p.getProperty("storePassword")
