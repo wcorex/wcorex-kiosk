@@ -106,27 +106,40 @@ class KioskActivity : AppCompatActivity() {
     }
 
     /**
-     * Pavo'nun ödeme uygulamasını (PavoPay) bulur. Sıra: adında "pavopay" / "pavo pay", sonra "unicloud",
-     * en son "pavo" geçen — "demo" / "intent" / "test" geçenler (ör. Intent Demo) hiç seçilmez.
+     * Ödeme uygulaması (PavoPay POS) tahmin EDİLMEZ: ilk satışta cihazdaki uygulamalar listelenir, yönetici
+     * bir kez seçer, kaydedilir. Değiştirmek: kioskta PIN kutusundaki "Ödeme uygulaması" düğmesi.
      */
-    private fun pavoPaketi(): String? {
-        val pref = getSharedPreferences("kiosk", MODE_PRIVATE)
-        pref.getString("pavoPayPaket", null)?.let { p -> if (packageManager.getLaunchIntentForPackage(p) != null) return p }
+    private val pref by lazy { getSharedPreferences("kiosk", MODE_PRIVATE) }
+    private fun kayitliOdemePaketi(): String? =
+        pref.getString("odemeUygulamasi", null)?.takeIf { packageManager.getLaunchIntentForPackage(it) != null }
+
+    private fun odemeUygulamasiniAc(p: String) {
+        try {
+            packageManager.getLaunchIntentForPackage(p)?.let {
+                startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+            }
+        } catch (_: Exception) { }
+    }
+
+    private fun odemeUygulamasiSec(sonraAc: Boolean) {
         val liste = try {
             packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
         } catch (_: Exception) { emptyList() }
-        val adaylar = liste.mapNotNull {
-            val pk = it.activityInfo.packageName
-            if (pk == packageName) return@mapNotNull null
-            val ad = it.loadLabel(packageManager).toString()
-            val metin = ("$pk $ad").lowercase().replace(" ", "")
-            if (listOf("demo", "intent", "test").any { y -> metin.contains(y) }) return@mapNotNull null
-            pk to metin
-        }
-        fun ara(k: String) = adaylar.firstOrNull { it.second.contains(k) }?.first
-        val bulunan = ara("pavopay") ?: ara("unicloud") ?: ara("pavo") ?: return null
-        pref.edit().putString("pavoPayPaket", bulunan).apply()
-        return bulunan
+        val uyg = liste.filter { it.activityInfo.packageName != packageName }
+            .map { it.activityInfo.packageName to it.loadLabel(packageManager).toString() }
+            .distinctBy { it.first }
+            .sortedWith(compareBy({ !it.second.contains("pavo", true) }, { it.second.lowercase() }))
+        if (uyg.isEmpty()) return
+        val secili = uyg.indexOfFirst { it.first == pref.getString("odemeUygulamasi", null) }
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Ödeme uygulamasını seçin (PavoPay POS)")
+            .setSingleChoiceItems(uyg.map { it.second }.toTypedArray(), secili) { d, i ->
+                pref.edit().putString("odemeUygulamasi", uyg[i].first).apply()
+                d.dismiss()
+                if (sonraAc) odemeUygulamasiniAc(uyg[i].first)
+            }
+            .setNegativeButton("Vazgeç", null)
+            .show()
     }
 
     private fun izinli(u: Uri): Boolean =
@@ -199,15 +212,20 @@ class KioskActivity : AppCompatActivity() {
         /** Satış başlatılınca Pavo ödeme uygulamasını öne getirir (UniCloud isteği ancak öndeyken hemen alır). */
         @JavascriptInterface
         fun odemeAc(): Boolean {
-            val p = pavoPaketi() ?: return false
             ana.post {
-                try {
-                    packageManager.getLaunchIntentForPackage(p)?.let {
-                        startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
-                    }
-                } catch (_: Exception) { }
+                val p = kayitliOdemePaketi()
+                if (p != null) odemeUygulamasiniAc(p) else odemeUygulamasiSec(sonraAc = true)
             }
             return true
+        }
+
+        /** PIN kutusundan: ödeme uygulamasını yeniden seç. */
+        @JavascriptInterface
+        fun odemeSec() {
+            ana.post {
+                val u = web.url?.let { Uri.parse(it) }
+                if (u != null && izinli(u)) odemeUygulamasiSec(sonraAc = false)
+            }
         }
 
         /** Ödeme sonucu gelince kiosku yeniden öne getirir. */
