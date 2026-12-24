@@ -13,8 +13,8 @@ android {
         applicationId = "com.wcorex.kiosk.pavo"   // v1.1: ilk (rastgele imzalı) sürümün yanına kurulabilsin diye yeni paket adı
         minSdk = 22          // Pavo Android cihazları (Android 5.1+)
         targetSdk = 34
-        versionCode = 3
-        versionName = "1.1.1"
+        versionCode = 4
+        versionName = "1.1.2"
         // Kiosk adresi — test sunucusu için: ./gradlew assembleRelease -PkioskUrl=https://test.wcorex.com/kiosk
         val url = (project.findProperty("kioskUrl") as String?) ?: "https://wcorex.com/kiosk"
         buildConfigField("String", "KIOSK_URL", "\"$url\"")
