@@ -10,7 +10,7 @@ android {
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.wcorex.kiosk"
+        applicationId = "com.wcorex.kiosk.pavo"   // v1.1: ilk (rastgele imzalı) sürümün yanına kurulabilsin diye yeni paket adı
         minSdk = 22          // Pavo Android cihazları (Android 5.1+)
         targetSdk = 34
         versionCode = 2
