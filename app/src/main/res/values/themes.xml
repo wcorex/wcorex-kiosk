@@ -1,0 +1,8 @@
+<resources>
+    <style name="Theme.Kiosk" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:windowBackground">@color/zemin</item>
+        <item name="android:statusBarColor">@color/zemin</item>
+        <item name="android:navigationBarColor">@color/zemin</item>
+    </style>
+    <color name="zemin">#F3F5FB</color>
+</resources>
